@@ -1,0 +1,26 @@
+databases:
+  - name: sovereign-world
+    plan: basic-256mb
+    databaseName: sovereign
+    user: sovereign
+    ipAllowList: []
+services:
+  - type: web
+    name: sovereign
+    runtime: node
+    plan: starter
+    buildCommand: tar -xzf source.tar.gz && npm ci --include=dev && npm run build
+    preDeployCommand: npx prisma migrate deploy && npm run seed:prod
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sovereign-world
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: ADMIN_SETUP_CODE
+        generateValue: true
