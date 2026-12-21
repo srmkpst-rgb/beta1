@@ -3,8 +3,7 @@ services:
     name: sovereign
     runtime: node
     plan: free
-    buildCommand: tar -xzf source.tar.gz && npm ci --include=dev && npm run build
-    preDeployCommand: npx prisma migrate deploy && npm run seed:prod
+    buildCommand: npm ci --include=dev && npx prisma migrate deploy && npm run build && npm run seed:prod
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
