@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: sovereign
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npx prisma migrate deploy --schema=./prisma/schema.prisma && npm run build && npm run seed:prod
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24"
+      - key: ADMIN_SETUP_CODE
+        generateValue: true

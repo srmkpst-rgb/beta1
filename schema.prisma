@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PLAYER
+  ADMIN
+}
+
+model User {
+  id           String          @id @default(uuid())
+  username     String          @unique
+  display      String
+  passwordHash String
+  role         Role            @default(PLAYER)
+  suspended    Boolean         @default(false)
+  sessions     Session[]
+  country      Country?
+  commands     Receipt[]
+  audits       AdminAuditLog[]
+  createdAt    DateTime        @default(now())
+}
+
+model Session {
+  hash    String   @id
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires DateTime
+
+  @@index([userId])
+  @@index([expires])
+}
+
+model Receipt {
+  key       String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model AdminAuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  createdAt DateTime @default(now())
+}
+
+model World {
+  id          Int     @id
+  revision    Int     @default(0)
+  serial      Int     @default(0)
+  clock       BigInt  @default(0)
+  open        Boolean @default(true)
+  fingerprint String
+}
+
+model Country {
+  id           Int            @id
+  userId       String         @unique
+  user         User           @relation(fields: [userId], references: [id])
+  nameKey      String         @unique
+  tag          String         @unique
+  capital      Int            @unique
+  profile      Json
+  balance      Balance?
+  provinces    Province[]     @relation("Owner")
+  occupations  Province[]     @relation("Control")
+  cities       City[]
+  jobs         Job[]
+  armies       Army[]
+  sent         Offer[]        @relation("Sender")
+  received     Offer[]        @relation("Recipient")
+  first        Relation[]     @relation("First")
+  second       Relation[]     @relation("Second")
+  participants Participant[]
+  feed         Notification[]
+}
+
+model Balance {
+  id               Int     @id
+  country          Country @relation(fields: [id], references: [id], onDelete: Cascade)
+  stock            Json
+  carry            Json
+  lastCalculatedAt BigInt
+}
+
+model Province {
+  id       Int      @id
+  geometry Json
+  owner    Int?
+  occupier Int?
+  legal    Country? @relation("Owner", fields: [owner], references: [id])
+  control  Country? @relation("Control", fields: [occupier], references: [id])
+  warId    Int?
+  war      War?     @relation(fields: [warId], references: [id])
+  city     City?
+  armies   Army[]
+  combat   Combat?
+
+  @@index([owner])
+  @@index([warId])
+}
+
+model City {
+  id         Int      @id
+  province   Province @relation(fields: [id], references: [id])
+  countryId  Int
+  country    Country  @relation(fields: [countryId], references: [id])
+  name       String
+  population Int
+  role       String
+  buildings  Json
+
+  @@index([countryId])
+}
+
+enum Task {
+  build
+  train
+  research
+  claim
+  found
+}
+
+model Job {
+  id         Int     @id
+  countryId  Int
+  country    Country @relation(fields: [countryId], references: [id])
+  kind       Task
+  lane       String
+  finishesAt BigInt?
+  details    Json
+
+  @@index([finishesAt])
+  @@index([countryId, lane])
+}
+
+model Army {
+  id        Int      @id
+  countryId Int
+  country   Country  @relation(fields: [countryId], references: [id])
+  at        Int
+  province  Province @relation(fields: [at], references: [id])
+  arrivesAt BigInt?
+  details   Json
+
+  @@index([countryId])
+  @@index([arrivesAt])
+}
+
+model Offer {
+  id        Int     @id
+  sender    Country @relation("Sender", fields: [from], references: [id])
+  from      Int
+  recipient Country @relation("Recipient", fields: [to], references: [id])
+  to        Int
+  expires   BigInt
+  details   Json
+
+  @@index([to])
+  @@index([from])
+  @@index([expires])
+}
+
+model Relation {
+  id     Int     @id
+  a      Int
+  b      Int
+  first  Country @relation("First", fields: [a], references: [id])
+  second Country @relation("Second", fields: [b], references: [id])
+  kind   String
+  until  BigInt
+
+  @@unique([a, b])
+}
+
+enum WarStatus {
+  MOBILIZING
+  ACTIVE
+  ENDED
+}
+
+model War {
+  id        Int           @id
+  status    WarStatus
+  activeAt  BigInt
+  details   Json
+  sides     Participant[]
+  provinces Province[]
+  combats   Combat[]
+
+  @@index([status, activeAt])
+}
+
+model Participant {
+  warId     Int
+  countryId Int
+  war       War     @relation(fields: [warId], references: [id], onDelete: Cascade)
+  country   Country @relation(fields: [countryId], references: [id])
+  side      Int
+  reason    String
+
+  @@id([warId, countryId])
+  @@index([countryId])
+}
+
+model Combat {
+  id       Int      @id
+  at       Int      @unique
+  province Province @relation(fields: [at], references: [id])
+  warId    Int
+  war      War      @relation(fields: [warId], references: [id])
+  ends     BigInt
+  details  Json
+
+  @@index([ends])
+}
+
+model Notification {
+  id        Int     @id
+  countryId Int
+  country   Country @relation(fields: [countryId], references: [id])
+  at        BigInt
+  text      String
+  read      Boolean
+
+  @@index([countryId, at])
+}
